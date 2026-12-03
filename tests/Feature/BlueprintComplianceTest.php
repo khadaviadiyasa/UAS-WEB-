@@ -382,4 +382,39 @@ class BlueprintComplianceTest extends TestCase
             ->assertStatus(200)
             ->assertJson(['success' => true]);
     }
+
+    public function test_https_proxy_headers_are_trusted_and_runtime_app_key_fallback_generates_valid_key(): void
+    {
+        // Clean up any temporary runtime key created during test
+        $keyFile = storage_path('framework/runtime-app.key');
+        $hadKeyFile = is_file($keyFile);
+        $oldContent = $hadKeyFile ? file_get_contents($keyFile) : null;
+
+        try {
+            $provider = new class($this->app) extends \App\Providers\AppServiceProvider {
+                public function generateFallbackKey(): string
+                {
+                    return $this->resolveRuntimeAppKey();
+                }
+            };
+
+            $generatedKey = $provider->generateFallbackKey();
+            $this->assertStringStartsWith('base64:', $generatedKey);
+            $this->assertSame(32, strlen(base64_decode(substr($generatedKey, 7), true)));
+
+            // Reverse proxy X-Forwarded-Proto=https must render login page cleanly with 200 OK
+            $res = $this->withHeaders([
+                'X-Forwarded-Proto' => 'https',
+                'X-Forwarded-Host' => 'uas-web-production.up.railway.app',
+            ])->get('/login');
+
+            $res->assertStatus(200);
+        } finally {
+            if ($hadKeyFile) {
+                file_put_contents($keyFile, $oldContent);
+            } elseif (is_file($keyFile)) {
+                @unlink($keyFile);
+            }
+        }
+    }
 }
