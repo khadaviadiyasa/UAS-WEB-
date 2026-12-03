@@ -109,35 +109,17 @@ class ShipmentController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $query = Shipment::with(['customer', 'carrier', 'origin', 'destination', 'latestEvent']);
-
-        if ($user->isCustomer()) {
-            $query->where('customer_id', $user->id);
-        }
-
-        if ($request->filled('status')) {
-            $query->where('current_status', $request->input('status'));
-        }
-
-        if ($request->filled('carrier_id')) {
-            $query->where('carrier_id', $request->input('carrier_id'));
-        }
-
-        if ($request->filled('is_delayed')) {
-            $query->where('is_delayed', $request->boolean('is_delayed'));
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('shipment_number', 'like', "%{$search}%")
-                  ->orWhere('cargo_type', 'like', "%{$search}%");
-            });
-        }
+        $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
 
         $perPage = min(50, max(1, (int) $request->input('per_page', 15)));
-        $shipments = $query->latest()->paginate($perPage);
+        $shipments = $this->shipmentService->buildFilteredQuery(
+            $request,
+            $request->user(),
+            ['customer', 'carrier', 'origin', 'destination', 'latestEvent']
+        )->paginate($perPage);
 
         return response()->json([
             'success' => true,
@@ -277,7 +259,7 @@ class ShipmentController extends Controller
             ], 403);
         }
 
-        $shipment->delete();
+        $this->shipmentService->deleteShipment($shipment, $request->user());
 
         return response()->json([
             'success' => true,

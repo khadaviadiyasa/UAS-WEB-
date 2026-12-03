@@ -6,6 +6,8 @@ use App\Models\Shipment;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -40,6 +42,80 @@ class ShipmentService
 
         $allowed = self::ALLOWED_TRANSITIONS[$currentStatus] ?? [];
         return in_array($newStatus, $allowed, true);
+    }
+
+    /**
+     * Build a filtered, role-scoped, and sorted shipment query for Web & API listings.
+     */
+    public function buildFilteredQuery(Request $request, User $user, array $relations = []): Builder
+    {
+        $query = Shipment::with($relations);
+
+        if ($user->isCustomer()) {
+            $query->where('customer_id', $user->id);
+        }
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $query->where(function (Builder $q) use ($search) {
+                $q->where('shipment_number', 'like', "%{$search}%")
+                  ->orWhere('cargo_type', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            $query->where('current_status', $request->input('status'));
+        }
+
+        if ($request->filled('carrier_id')) {
+            $query->where('carrier_id', $request->input('carrier_id'));
+        }
+
+        if ($request->filled('origin_id')) {
+            $query->where('origin_id', $request->input('origin_id'));
+        }
+
+        if ($request->filled('destination_id')) {
+            $query->where('destination_id', $request->input('destination_id'));
+        }
+
+        if ($request->filled('delay_status')) {
+            if ($request->input('delay_status') === 'delayed') {
+                $query->where('is_delayed', true);
+            } elseif ($request->input('delay_status') === 'on_time') {
+                $query->where('is_delayed', false);
+            }
+        } elseif ($request->filled('is_delayed')) {
+            $query->where('is_delayed', $request->boolean('is_delayed'));
+        }
+
+        if ($request->filled('date_from')) {
+            $query->where('expected_departure', '>=', Carbon::parse($request->input('date_from'))->startOfDay());
+        }
+
+        if ($request->filled('date_to')) {
+            $query->where('expected_departure', '<=', Carbon::parse($request->input('date_to'))->endOfDay());
+        }
+
+        $sortField = (string) $request->input('sort', 'created_at');
+        $sortDirection = strtolower((string) $request->input('direction', 'desc')) === 'asc' ? 'asc' : 'desc';
+        $allowedSorts = [
+            'shipment_number',
+            'expected_departure',
+            'expected_arrival',
+            'estimated_arrival',
+            'current_status',
+            'is_delayed',
+            'created_at',
+        ];
+
+        if (in_array($sortField, $allowedSorts, true)) {
+            $query->orderBy($sortField, $sortDirection);
+        } else {
+            $query->latest();
+        }
+
+        return $query;
     }
 
     /**
@@ -137,7 +213,8 @@ class ShipmentService
         ?int $locationId = null,
         ?float $latitude = null,
         ?float $longitude = null,
-        ?User $actor = null
+        ?User $actor = null,
+        bool $createTrackingEvent = true
     ): Shipment {
         $oldStatus = $shipment->current_status;
 
@@ -147,7 +224,7 @@ class ShipmentService
             ]);
         }
 
-        return DB::transaction(function () use ($shipment, $oldStatus, $newStatus, $description, $locationId, $latitude, $longitude, $actor) {
+        return DB::transaction(function () use ($shipment, $oldStatus, $newStatus, $description, $locationId, $latitude, $longitude, $actor, $createTrackingEvent) {
             $updates = ['current_status' => $newStatus];
 
             if ($newStatus === Shipment::STATUS_IN_TRANSIT && !$shipment->actual_departure) {
@@ -160,17 +237,19 @@ class ShipmentService
 
             $shipment->update($updates);
 
-            // Create tracking event
-            $shipment->trackingEvents()->create([
-                'event_type' => $newStatus,
-                'status' => $newStatus,
-                'location_id' => $locationId,
-                'latitude' => $latitude,
-                'longitude' => $longitude,
-                'description' => $description ?? "Status advanced to {$newStatus}.",
-                'occurred_at' => now(),
-                'created_by' => $actor?->id,
-            ]);
+            // Create tracking event only when updateStatus is invoked directly (avoid duplicate events from TrackingService::addEvent)
+            if ($createTrackingEvent) {
+                $shipment->trackingEvents()->create([
+                    'event_type' => $newStatus,
+                    'status' => $newStatus,
+                    'location_id' => $locationId,
+                    'latitude' => $latitude,
+                    'longitude' => $longitude,
+                    'description' => $description ?? "Status advanced to {$newStatus}.",
+                    'occurred_at' => now(),
+                    'created_by' => $actor?->id,
+                ]);
+            }
 
             // Audit Log
             $this->auditLogService->log(
@@ -306,6 +385,31 @@ class ShipmentService
             );
 
             return $shipment->fresh(['trackingEvents', 'customer']);
+        });
+    }
+
+    /**
+     * Permanently delete a shipment with audit log recording.
+     */
+    public function deleteShipment(Shipment $shipment, ?User $actor = null): string
+    {
+        return DB::transaction(function () use ($shipment, $actor) {
+            $shipmentId = $shipment->id;
+            $number = $shipment->shipment_number;
+            $oldValues = $shipment->toArray();
+
+            $shipment->delete();
+
+            $this->auditLogService->log(
+                'DELETE_SHIPMENT',
+                'Shipment',
+                $shipmentId,
+                $oldValues,
+                null,
+                $actor
+            );
+
+            return $number;
         });
     }
 }

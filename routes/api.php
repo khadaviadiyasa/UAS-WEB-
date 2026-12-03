@@ -21,7 +21,6 @@ Route::get('/live-map', [\App\Http\Controllers\PublicTrackingController::class, 
 
 Route::get('/carriers', [CarrierController::class, 'index']);
 Route::get('/locations', [LocationController::class, 'index']);
-Route::get('/geocode', [\App\Http\Controllers\LocationController::class, 'geocode']);
 
 /*
 |--------------------------------------------------------------------------
@@ -52,4 +51,5 @@ Route::middleware('auth:sanctum')->group(function () {
     // Resources management
     Route::post('/carriers', [CarrierController::class, 'store']);
     Route::post('/locations', [LocationController::class, 'store']);
+    Route::get('/geocode', [\App\Http\Controllers\LocationController::class, 'geocode']);
 });

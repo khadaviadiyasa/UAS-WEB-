@@ -22,64 +22,16 @@ class ShipmentController extends Controller
 
     public function index(Request $request)
     {
-        $user = Auth::user();
-        $query = Shipment::with(['customer', 'carrier', 'origin', 'destination', 'latestEvent', 'openExceptions']);
+        $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
 
-        // Authorization check: Customer can only view their own shipments
-        if ($user->isCustomer()) {
-            $query->where('customer_id', $user->id);
-        }
-
-        // Search by shipment number or cargo type
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('shipment_number', 'like', "%{$search}%")
-                  ->orWhere('cargo_type', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by Status
-        if ($request->filled('status')) {
-            $query->where('current_status', $request->input('status'));
-        }
-
-        // Filter by Carrier
-        if ($request->filled('carrier_id')) {
-            $query->where('carrier_id', $request->input('carrier_id'));
-        }
-
-        // Filter by Origin
-        if ($request->filled('origin_id')) {
-            $query->where('origin_id', $request->input('origin_id'));
-        }
-
-        // Filter by Destination
-        if ($request->filled('destination_id')) {
-            $query->where('destination_id', $request->input('destination_id'));
-        }
-
-        // Filter by Delay Status
-        if ($request->filled('delay_status')) {
-            if ($request->input('delay_status') === 'delayed') {
-                $query->where('is_delayed', true);
-            } elseif ($request->input('delay_status') === 'on_time') {
-                $query->where('is_delayed', false);
-            }
-        }
-
-        // Sorting
-        $sortField = $request->input('sort', 'created_at');
-        $sortDirection = $request->input('direction', 'desc');
-        $allowedSorts = ['shipment_number', 'expected_departure', 'expected_arrival', 'current_status', 'is_delayed', 'created_at'];
-
-        if (in_array($sortField, $allowedSorts, true)) {
-            $query->orderBy($sortField, $sortDirection === 'asc' ? 'asc' : 'desc');
-        } else {
-            $query->latest();
-        }
-
-        $shipments = $query->paginate(10)->withQueryString();
+        $shipments = $this->shipmentService->buildFilteredQuery(
+            $request,
+            Auth::user(),
+            ['customer', 'carrier', 'origin', 'destination', 'latestEvent', 'openExceptions']
+        )->paginate(10)->withQueryString();
 
         $carriers = Carrier::where('is_active', true)->orderBy('name')->get();
         $locations = Location::orderBy('name')->get();
@@ -177,8 +129,7 @@ class ShipmentController extends Controller
             abort(403, 'Only administrators can delete shipments.');
         }
 
-        $number = $shipment->shipment_number;
-        $shipment->delete();
+        $number = $this->shipmentService->deleteShipment($shipment, Auth::user());
 
         return redirect()->route('shipments.index')
             ->with('success', "Shipment #{$number} has been deleted.");
