@@ -149,11 +149,11 @@ All endpoints return standardized JSON structures:
 | `POST` | `/api/register` | Register new Customer account | Public |
 | `POST` | `/api/logout` | Revoke active API token | `auth:sanctum` |
 | `GET` | `/api/user` | Get profile of authenticated user | `auth:sanctum` |
-| `GET` | `/api/shipments` | List shipments (search, filter, paginate) | `auth:sanctum` |
+| `GET` | `/api/shipments` | List shipments (`search`, `status`, `carrier_id`, `origin_id`, `destination_id`, `date_from`, `date_to`, `delay_status`/`is_delayed`, `sort`, `direction`, `per_page`) | `auth:sanctum` |
 | `POST` | `/api/shipments` | Create new shipment with items | `auth:sanctum` (Operator/Admin) |
 | `GET` | `/api/shipments/{id}` | Retrieve single shipment detail | `auth:sanctum` (Ownership check) |
 | `PATCH`| `/api/shipments/{id}` | Update shipment status, ETA, notes | `auth:sanctum` (Operator/Admin) |
-| `DELETE`| `/api/shipments/{id}` | Delete shipment | `auth:sanctum` (Admin only) |
+| `DELETE`| `/api/shipments/{id}` | Delete shipment (audit logged) | `auth:sanctum` (Admin only) |
 | `GET` | `/api/shipments/{id}/tracking` | List chronological tracking events | `auth:sanctum` |
 | `POST` | `/api/shipments/{id}/tracking` | Append tracking event / advance status | `auth:sanctum` (Operator/Admin) |
 | `GET` | `/api/shipments/{id}/exceptions`| List shipment disruptions | `auth:sanctum` |
@@ -163,6 +163,9 @@ All endpoints return standardized JSON structures:
 | `POST` | `/api/carriers` | Register carrier | `auth:sanctum` (Admin only) |
 | `GET` | `/api/locations` | List global ports and terminals | Public |
 | `POST` | `/api/locations` | Register port location | `auth:sanctum` (Admin only) |
+| `GET` | `/api/geocode` | Lookup port coordinates via Nominatim | `auth:sanctum` |
+| `GET` | `/api/lacak/{resi}` | Public real-time shipment + maritime weather feed | Public |
+| `GET` | `/api/live-map` | Live global map coordinates feed | Public |
 
 > 💡 **Postman Collection**: Import `CargoTrace.postman_collection.json` located at the root of the repository to test all endpoints with pre-configured requests and token capture scripts.
 
@@ -176,8 +179,8 @@ All demo accounts share the password: **`password`**
 | :--- | :--- | :--- |
 | **Administrator** | `admin@cargotrace.com` | Full master privileges, user management, audit logs, carriers/locations management. |
 | **Logistics Operator** | `operator@cargotrace.com` | Shipment creation, tracking events recording, exception logging & resolution. |
-| **Customer #1** | `customer@globaltrade.com` | Consignee of shipments `CT-202611-001` (Delayed) and `CT-202611-002` (On-Time). |
-| **Customer #2** | `customer2@pacificlogistics.com` | Consignee of shipment `CT-202611-003` (Delivered) and `CT-202611-004` (Booked). |
+| **Customer #1** | `customer@globaltrade.com` | Consignee of seeded shipments (`CT-202611-001`, `CT-202611-002`, `CT-202611-005`, etc.). |
+| **Customer #2** | `customer2@pacificlogistics.com` | Consignee of seeded shipments (`CT-202611-003`, `CT-202611-004`, `CT-202611-006`, etc.; 10 shipments total `001`–`010`). |
 
 ---
 
@@ -190,9 +193,10 @@ All demo accounts share the password: **`password`**
 
 ### Quick Setup Steps
 
-1. **Clone repository & navigate to workspace**:
+1. **Clone repository & navigate to project root**:
    ```bash
-   cd "C:\xampp\htdocs\UAS KHADAVI ADIYAKSA\Khadavi-adiyaksa"
+   git clone <your-repository-url>
+   cd UAS-WEB--main
    ```
 
 2. **Install dependencies**:
@@ -205,8 +209,10 @@ All demo accounts share the password: **`password`**
    cp .env.example .env
    php artisan key:generate
    ```
+   - **SQLite (quick local setup, default in `.env.example`)**: create an empty `database/database.sqlite` file.
+   - **MySQL 8+ (recommended for XAMPP / production)**: set `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=dbdavi`, `DB_USERNAME=root`, `DB_PASSWORD=` in `.env` (or import `database/Databasemysql.sql`).
 
-4. **Execute Database Migrations and Seeders**:
+4. **Execute Database Migrations and Seeders** (seeds demo accounts, 10 shipments `CT-202611-001`..`010`, carriers, and international ports via `GlobalPortsSeeder`):
    ```bash
    php artisan migrate:fresh --seed
    ```
@@ -215,25 +221,38 @@ All demo accounts share the password: **`password`**
    ```bash
    php artisan serve
    ```
+   *(On Windows, if `php artisan serve` fails to bind ports with `PHP_CLI_SERVER_WORKERS` enabled in `.env`, run `php artisan serve --no-reload` or `php -S 127.0.0.1:8000 -t public`.)*
    Open browser at: [http://localhost:8000](http://localhost:8000)
 
 ---
 
 ## 🧪 Automated Testing Suite (Slide 16)
 
-The project includes unit and feature tests covering authentication, status transitions, ETA delay calculations, authorization, and API contracts.
+The project includes unit and feature tests covering authentication, status transitions, ETA delay calculations, authorization, external API handling, and API contracts.
 
 To execute the test suite:
 ```bash
-php vendor/phpunit/phpunit/phpunit
+php artisan test
 ```
+*(Or directly via PHPUnit: `php vendor/phpunit/phpunit/phpunit`)*
 
 ### Test Coverage Summary:
 - **`EtaDelayRuleTest`**: Validates On-time, LOW (0–6h), MEDIUM (6–24h), and HIGH (>24h) threshold calculation.
 - **`StatusTransitionTest`**: Verifies forward transitions, prevents backwards jumps, and confirms `DELIVERED` terminal status immutability.
 - **`AuthenticationTest`**: Verifies valid login, invalid login rejections, unauthenticated redirection, and customer self-registration.
 - **`ShipmentManagementTest`**: Tests operator CRUD, customer access restrictions, and cross-customer isolation (403 checks).
-- **`ApiEndpointsTest`**: Tests token generation, authenticated payload structures, and event logging.
+- **`ApiEndpointsTest`**: Tests token generation, authenticated payload structures, event logging, and `/api/lacak/{resi}`.
+- **`BlueprintComplianceTest`**: Verifies admin terminal status override + audit logs, RBAC master CRUD protection, Open-Meteo & Nominatim HTTP fault tolerance, configurable `cargotrace.php` thresholds, search/date-range/sorting filters, and delete audit logging.
+
+---
+
+## 🌐 Production Deployment Checklist (Slide 18, 22, 24)
+
+Before submitting or deploying to a public server:
+- Set `APP_ENV=production` and `APP_DEBUG=false` in the server `.env` so error responses never expose stack traces.
+- Configure production MySQL credentials (`DB_CONNECTION=mysql`) and run `php artisan migrate --seed --force`.
+- Run `php artisan config:cache` and `php artisan route:cache`.
+- Ensure `.env` and local database dumps (`*.sqlite`, `dbdavi`) remain untracked in GitHub (`.gitignore`).
 
 ---
 

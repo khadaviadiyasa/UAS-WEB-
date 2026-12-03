@@ -147,13 +147,41 @@
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/shipments?status=IN_TRANSIT&per_page=10",
+							"raw": "{{baseUrl}}/shipments?status=IN_TRANSIT&sort=expected_departure&direction=desc&per_page=10",
 							"host": ["{{baseUrl}}"],
 							"path": ["shipments"],
 							"query": [
 								{
 									"key": "status",
 									"value": "IN_TRANSIT"
+								},
+								{
+									"key": "origin_id",
+									"value": "",
+									"disabled": true
+								},
+								{
+									"key": "destination_id",
+									"value": "",
+									"disabled": true
+								},
+								{
+									"key": "date_from",
+									"value": "",
+									"disabled": true
+								},
+								{
+									"key": "date_to",
+									"value": "",
+									"disabled": true
+								},
+								{
+									"key": "sort",
+									"value": "expected_departure"
+								},
+								{
+									"key": "direction",
+									"value": "desc"
 								},
 								{
 									"key": "per_page",
@@ -438,6 +466,72 @@
 							"raw": "{{baseUrl}}/locations",
 							"host": ["{{baseUrl}}"],
 							"path": ["locations"]
+						}
+					}
+				},
+				{
+					"name": "Geocode Location (Auth Required)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/geocode?query=Port of Singapore",
+							"host": ["{{baseUrl}}"],
+							"path": ["geocode"],
+							"query": [
+								{
+									"key": "query",
+									"value": "Port of Singapore"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Public Tracking & Live Map",
+			"item": [
+				{
+					"name": "Real-time Indonesian Tracking + Weather",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/lacak/CT-202611-001",
+							"host": ["{{baseUrl}}"],
+							"path": ["lacak", "CT-202611-001"]
+						}
+					}
+				},
+				{
+					"name": "Live Global Map Feed",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/live-map",
+							"host": ["{{baseUrl}}"],
+							"path": ["live-map"]
 						}
 					}
 				}

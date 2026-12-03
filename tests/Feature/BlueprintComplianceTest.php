@@ -185,4 +185,201 @@ class BlueprintComplianceTest extends TestCase
         $this->assertEquals('LOW', $result['delay_severity']);
         $this->assertEquals(12, $result['thresholds']['low_max_hours']);
     }
+
+    public function test_tracking_event_with_status_advance_does_not_create_duplicate_events_and_hydrates_location(): void
+    {
+        $operator = User::create([
+            'name' => 'Operator User',
+            'email' => 'op_track@test.com',
+            'password' => Hash::make('password'),
+            'role' => User::ROLE_OPERATOR,
+        ]);
+
+        $customer = User::create([
+            'name' => 'Customer User',
+            'email' => 'cust_track@test.com',
+            'password' => Hash::make('password'),
+            'role' => User::ROLE_CUSTOMER,
+        ]);
+
+        $carrier = Carrier::create(['code' => 'SMDR', 'name' => 'Samudera Indonesia']);
+        $origin = Location::create([
+            'code' => 'IDJKT',
+            'name' => 'Tanjung Priok',
+            'city' => 'Jakarta',
+            'country' => 'Indonesia',
+            'type' => 'PORT',
+            'latitude' => -6.1018,
+            'longitude' => 106.8833,
+        ]);
+        $transit = Location::create([
+            'code' => 'IDSRG',
+            'name' => 'Tanjung Emas',
+            'city' => 'Semarang',
+            'country' => 'Indonesia',
+            'type' => 'PORT',
+            'latitude' => -6.9489,
+            'longitude' => 110.4225,
+        ]);
+
+        $shipment = Shipment::create([
+            'shipment_number' => 'CT-NODUP-001',
+            'customer_id' => $customer->id,
+            'carrier_id' => $carrier->id,
+            'origin_id' => $origin->id,
+            'destination_id' => $transit->id,
+            'cargo_type' => 'Electronics',
+            'weight' => 1200,
+            'volume' => 8,
+            'expected_departure' => now(),
+            'expected_arrival' => now()->addDays(2),
+            'estimated_arrival' => now()->addDays(2),
+            'current_status' => Shipment::STATUS_CREATED,
+        ]);
+
+        $token = $operator->createToken('test')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/shipments/{$shipment->id}/tracking", [
+                'event_type' => 'BOOKED',
+                'status' => Shipment::STATUS_BOOKED,
+                'location_id' => $transit->id,
+                'description' => 'Slot pelayaran terkonfirmasi di pelabuhan.',
+            ]);
+
+        $response->assertStatus(201);
+        $this->assertSame(1, $shipment->trackingEvents()->count());
+        $this->assertSame(Shipment::STATUS_BOOKED, $shipment->fresh()->current_status);
+
+        $event = $shipment->trackingEvents()->first();
+        $this->assertSame('Tanjung Emas', $event->location_name);
+        $this->assertEquals(-6.9489, $event->latitude);
+        $this->assertEquals(110.4225, $event->longitude);
+
+        // Invalid backwards transition via tracking endpoint must fail and not insert event
+        $invalid = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/shipments/{$shipment->id}/tracking", [
+                'event_type' => 'CREATED',
+                'status' => Shipment::STATUS_CREATED,
+                'description' => 'Invalid backwards step.',
+            ]);
+
+        $invalid->assertStatus(422);
+        $this->assertSame(1, $shipment->trackingEvents()->count());
+    }
+
+    public function test_shipments_web_and_api_support_origin_destination_date_range_and_sorting_filters(): void
+    {
+        $operator = User::create([
+            'name' => 'Filter Operator',
+            'email' => 'op_filter@test.com',
+            'password' => Hash::make('password'),
+            'role' => User::ROLE_OPERATOR,
+        ]);
+
+        $customer = User::create([
+            'name' => 'Filter Customer',
+            'email' => 'cust_filter@test.com',
+            'password' => Hash::make('password'),
+            'role' => User::ROLE_CUSTOMER,
+        ]);
+
+        $carrier = Carrier::create(['code' => 'MRTS', 'name' => 'Meratus Line']);
+        $jkt = Location::create(['code' => 'IDJKT', 'name' => 'Tanjung Priok', 'city' => 'Jakarta', 'country' => 'Indonesia', 'type' => 'PORT', 'latitude' => -6.1018, 'longitude' => 106.8833]);
+        $sub = Location::create(['code' => 'IDSUB', 'name' => 'Tanjung Perak', 'city' => 'Surabaya', 'country' => 'Indonesia', 'type' => 'PORT', 'latitude' => -7.1994, 'longitude' => 112.7336]);
+        $sin = Location::create(['code' => 'SGSIN', 'name' => 'Singapore PSA', 'city' => 'Singapore', 'country' => 'Singapore', 'type' => 'PORT', 'latitude' => 1.2903, 'longitude' => 103.8520]);
+
+        Shipment::create([
+            'shipment_number' => 'CT-FLT-001',
+            'customer_id' => $customer->id,
+            'carrier_id' => $carrier->id,
+            'origin_id' => $jkt->id,
+            'destination_id' => $sub->id,
+            'cargo_type' => 'Automotive',
+            'weight' => 1000,
+            'volume' => 10,
+            'expected_departure' => '2026-11-05 08:00:00',
+            'expected_arrival' => '2026-11-07 08:00:00',
+            'estimated_arrival' => '2026-11-07 08:00:00',
+        ]);
+
+        Shipment::create([
+            'shipment_number' => 'CT-FLT-002',
+            'customer_id' => $customer->id,
+            'carrier_id' => $carrier->id,
+            'origin_id' => $jkt->id,
+            'destination_id' => $sin->id,
+            'cargo_type' => 'Coffee',
+            'weight' => 2000,
+            'volume' => 15,
+            'expected_departure' => '2026-11-20 08:00:00',
+            'expected_arrival' => '2026-11-22 08:00:00',
+            'estimated_arrival' => '2026-11-22 08:00:00',
+        ]);
+
+        $webRes = $this->actingAs($operator)->get("/shipments?origin_id={$jkt->id}&destination_id={$sin->id}&date_from=2026-11-15&date_to=2026-11-25&sort=shipment_number&direction=asc");
+        $webRes->assertStatus(200)
+            ->assertSee('CT-FLT-002')
+            ->assertDontSee('CT-FLT-001');
+
+        $token = $operator->createToken('filter-test')->plainTextToken;
+        $apiRes = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shipments?destination_id={$sub->id}&date_from=2026-11-01&date_to=2026-11-10&sort=expected_departure&direction=asc");
+
+        $apiRes->assertStatus(200)
+            ->assertJsonCount(1, 'data.data')
+            ->assertJsonPath('data.data.0.shipment_number', 'CT-FLT-001');
+    }
+
+    public function test_deleting_shipment_creates_audit_log_and_geocode_is_protected(): void
+    {
+        Http::fake([
+            'nominatim.openstreetmap.org/*' => Http::response([
+                ['lat' => '-6.1018000', 'lon' => '106.8833000', 'display_name' => 'Jakarta'],
+            ], 200),
+        ]);
+
+        // Unauthenticated API geocode must return 401
+        $this->getJson('/api/geocode?query=Jakarta')->assertStatus(401);
+
+        $admin = User::create(['name' => 'Admin', 'email' => 'admin_del@test.com', 'password' => Hash::make('password'), 'role' => User::ROLE_ADMIN]);
+        $operator = User::create(['name' => 'Operator', 'email' => 'op_del@test.com', 'password' => Hash::make('password'), 'role' => User::ROLE_OPERATOR]);
+        $customer = User::create(['name' => 'Customer', 'email' => 'cust_del@test.com', 'password' => Hash::make('password'), 'role' => User::ROLE_CUSTOMER]);
+        $carrier = Carrier::create(['code' => 'TNTO', 'name' => 'Tanto']);
+        $origin = Location::create(['code' => 'IDJKT', 'name' => 'Priok', 'city' => 'Jakarta', 'country' => 'Indonesia', 'type' => 'PORT', 'latitude' => -6.1018, 'longitude' => 106.8833]);
+        $dest = Location::create(['code' => 'IDSUB', 'name' => 'Perak', 'city' => 'Surabaya', 'country' => 'Indonesia', 'type' => 'PORT', 'latitude' => -7.1994, 'longitude' => 112.7336]);
+
+        $shipment = Shipment::create([
+            'shipment_number' => 'CT-DEL-001',
+            'customer_id' => $customer->id,
+            'carrier_id' => $carrier->id,
+            'origin_id' => $origin->id,
+            'destination_id' => $dest->id,
+            'cargo_type' => 'Steel',
+            'weight' => 500,
+            'volume' => 4,
+            'expected_departure' => now(),
+            'expected_arrival' => now()->addDay(),
+            'estimated_arrival' => now()->addDay(),
+        ]);
+
+        $this->actingAs($admin)->delete("/shipments/{$shipment->id}")->assertRedirect();
+        $this->assertDatabaseMissing('shipments', ['id' => $shipment->id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $admin->id,
+            'action' => 'DELETE_SHIPMENT',
+            'entity_type' => 'Shipment',
+            'entity_id' => $shipment->id,
+        ]);
+
+        // Web geocode requires admin; authenticated API geocode returns JSON
+        $this->actingAs($operator)->get('/locations/geocode?query=Jakarta')->assertStatus(403);
+        $this->actingAs($admin)->get('/locations/geocode?query=Jakarta')->assertStatus(200)->assertJson(['success' => true]);
+
+        $token = $admin->createToken('geo-test')->plainTextToken;
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/geocode?query=Jakarta')
+            ->assertStatus(200)
+            ->assertJson(['success' => true]);
+    }
 }
