@@ -24,67 +24,128 @@
 
     <!-- Panel Filter & Pencarian Server-Side (Slide 10) -->
     <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100 p-6 mb-6">
-        <form method="GET" action="{{ route('shipments.index') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
-            <!-- Kata Kunci Resi / Komoditas -->
-            <div class="lg:col-span-2">
-                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Cari Nomor Resi / Komoditas</label>
-                <div class="relative">
+        <form method="GET" action="{{ route('shipments.index') }}" class="space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+                <!-- Kata Kunci Resi / Komoditas -->
+                <div class="lg:col-span-2">
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Cari Nomor Resi / Komoditas</label>
                     <input type="text" name="search" value="{{ request('search') }}" placeholder="Contoh: CT-202611, Elektronik, Kopi..."
                         class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 transition">
                 </div>
+
+                <!-- Filter Status Lifecycle -->
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Status Kargo</label>
+                    <select name="status" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
+                        <option value="">Semua Status</option>
+                        @php
+                            $stList = [
+                                'CREATED' => 'TERDAFTAR (Created)',
+                                'BOOKED' => 'TERPESAN (Booked)',
+                                'PICKED_UP' => 'DIANGKUT (Picked Up)',
+                                'IN_TRANSIT' => 'DALAM PELAYARAN (In Transit)',
+                                'DELIVERED' => 'TIBA / SELESAI (Delivered)',
+                                'CANCELLED' => 'DIBATALKAN (Cancelled)',
+                            ];
+                        @endphp
+                        @foreach($stList as $code => $label)
+                            <option value="{{ $code }}" {{ request('status') === $code ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <!-- Filter Armada Pelayaran -->
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Armada Pelayaran</label>
+                    <select name="carrier_id" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
+                        <option value="">Semua Pelayaran</option>
+                        @foreach($carriers as $carrier)
+                            <option value="{{ $carrier->id }}" {{ request('carrier_id') == $carrier->id ? 'selected' : '' }}>{{ $carrier->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <!-- Filter Pelabuhan Asal -->
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Pelabuhan Asal</label>
+                    <select name="origin_id" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
+                        <option value="">Semua Asal</option>
+                        @foreach($locations as $loc)
+                            <option value="{{ $loc->id }}" {{ request('origin_id') == $loc->id ? 'selected' : '' }}>{{ $loc->city }} ({{ $loc->code }})</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <!-- Filter Pelabuhan Tujuan -->
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Pelabuhan Tujuan</label>
+                    <select name="destination_id" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
+                        <option value="">Semua Tujuan</option>
+                        @foreach($locations as $loc)
+                            <option value="{{ $loc->id }}" {{ request('destination_id') == $loc->id ? 'selected' : '' }}>{{ $loc->city }} ({{ $loc->code }})</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
 
-            <!-- Filter Status Lifecycle -->
-            <div>
-                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Status Kargo</label>
-                <select name="status" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
-                    <option value="">Semua Status</option>
-                    @php
-                        $stList = [
-                            'CREATED' => 'TERDAFTAR (Created)',
-                            'BOOKED' => 'TERPESAN (Booked)',
-                            'PICKED_UP' => 'DIANGKUT (Picked Up)',
-                            'IN_TRANSIT' => 'DALAM PELAYARAN (In Transit)',
-                            'DELIVERED' => 'TIBA / SELESAI (Delivered)',
-                            'CANCELLED' => 'DIBATALKAN (Cancelled)',
-                        ];
-                    @endphp
-                    @foreach($stList as $code => $label)
-                        <option value="{{ $code }}" {{ request('status') === $code ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+                <!-- Filter Status Keterlambatan -->
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Status Keterlambatan</label>
+                    <select name="delay_status" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
+                        <option value="">Semua (Terlambat &amp; Tepat)</option>
+                        <option value="delayed" {{ request('delay_status') === 'delayed' ? 'selected' : '' }}>Hanya yang Terlambat</option>
+                        <option value="on_time" {{ request('delay_status') === 'on_time' ? 'selected' : '' }}>Hanya yang Tepat Waktu</option>
+                    </select>
+                </div>
 
-            <!-- Filter Armada Pelayaran -->
-            <div>
-                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Armada Pelayaran</label>
-                <select name="carrier_id" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
-                    <option value="">Semua Pelayaran</option>
-                    @foreach($carriers as $carrier)
-                        <option value="{{ $carrier->id }}" {{ request('carrier_id') == $carrier->id ? 'selected' : '' }}>{{ $carrier->name }}</option>
-                    @endforeach
-                </select>
-            </div>
+                <!-- Filter Rentang Tanggal Dari -->
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Keberangkatan Dari</label>
+                    <input type="date" name="date_from" value="{{ request('date_from') }}"
+                        class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
+                </div>
 
-            <!-- Filter Status Keterlambatan -->
-            <div>
-                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Status Keterlambatan</label>
-                <select name="delay_status" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
-                    <option value="">Semua (Terlambat & Tepat)</option>
-                    <option value="delayed" {{ request('delay_status') === 'delayed' ? 'selected' : '' }}>Hanya yang Terlambat</option>
-                    <option value="on_time" {{ request('delay_status') === 'on_time' ? 'selected' : '' }}>Hanya yang Tepat Waktu</option>
-                </select>
-            </div>
+                <!-- Filter Rentang Tanggal Sampai -->
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Keberangkatan Sampai</label>
+                    <input type="date" name="date_to" value="{{ request('date_to') }}"
+                        class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
+                </div>
 
-            <!-- Tombol Filter -->
-            <div class="flex items-end space-x-2">
-                <button type="submit" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 shadow-md">
-                    <i class="fa-solid fa-filter text-[11px]"></i>
-                    <span>Terapkan</span>
-                </button>
-                <a href="{{ route('shipments.index') }}" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition" title="Reset Filter">
-                    <i class="fa-solid fa-rotate-left"></i>
-                </a>
+                <!-- Urutkan Berdasarkan -->
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Urutkan</label>
+                    <select name="sort" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
+                        <option value="created_at" {{ request('sort', 'created_at') === 'created_at' ? 'selected' : '' }}>Terbaru Dibuat</option>
+                        <option value="expected_departure" {{ request('sort') === 'expected_departure' ? 'selected' : '' }}>Jadwal Berangkat</option>
+                        <option value="expected_arrival" {{ request('sort') === 'expected_arrival' ? 'selected' : '' }}>Jadwal SLA Tiba</option>
+                        <option value="estimated_arrival" {{ request('sort') === 'estimated_arrival' ? 'selected' : '' }}>Estimasi Tiba (ETA)</option>
+                        <option value="shipment_number" {{ request('sort') === 'shipment_number' ? 'selected' : '' }}>Nomor Kargo</option>
+                        <option value="current_status" {{ request('sort') === 'current_status' ? 'selected' : '' }}>Status Siklus</option>
+                        <option value="is_delayed" {{ request('sort') === 'is_delayed' ? 'selected' : '' }}>Status Delay</option>
+                    </select>
+                </div>
+
+                <!-- Arah Urutan -->
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Arah</label>
+                    <select name="direction" class="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 bg-white">
+                        <option value="desc" {{ request('direction', 'desc') === 'desc' ? 'selected' : '' }}>Menurun (DESC)</option>
+                        <option value="asc" {{ request('direction') === 'asc' ? 'selected' : '' }}>Menaik (ASC)</option>
+                    </select>
+                </div>
+
+                <!-- Tombol Filter -->
+                <div class="flex items-end space-x-2">
+                    <button type="submit" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 shadow-md">
+                        <i class="fa-solid fa-filter text-[11px]"></i>
+                        <span>Terapkan</span>
+                    </button>
+                    <a href="{{ route('shipments.index') }}" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition" title="Reset Filter">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </a>
+                </div>
             </div>
         </form>
     </div>

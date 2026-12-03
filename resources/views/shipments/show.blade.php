@@ -64,20 +64,28 @@
             </div>
 
             <!-- Tombol Aksi Operator / Admin -->
-            @if(auth()->user()->canManageShipments() && !$shipment->isTerminal())
+            @if(auth()->user()->canManageShipments())
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="bukaModal('tracking-modal')" class="px-4 py-2 bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white font-bold text-xs rounded-xl shadow-md shadow-sky-600/25 transition flex items-center space-x-1.5">
-                        <i class="fa-solid fa-location-arrow text-xs"></i>
-                        <span>Catat Milestone / Majukan Status</span>
-                    </button>
-                    <button type="button" onclick="bukaModal('exception-modal')" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-md shadow-rose-600/20 transition flex items-center space-x-1.5">
-                        <i class="fa-solid fa-triangle-exclamation text-xs"></i>
-                        <span>Laporkan Gangguan</span>
-                    </button>
-                    <button type="button" onclick="bukaModal('eta-modal')" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center space-x-1.5">
-                        <i class="fa-solid fa-clock text-xs"></i>
-                        <span>Hitung Ulang ETA</span>
-                    </button>
+                    @if(!$shipment->isTerminal())
+                        <button type="button" onclick="bukaModal('tracking-modal')" class="px-4 py-2 bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white font-bold text-xs rounded-xl shadow-md shadow-sky-600/25 transition flex items-center space-x-1.5">
+                            <i class="fa-solid fa-location-arrow text-xs"></i>
+                            <span>Catat Milestone / Majukan Status</span>
+                        </button>
+                        <button type="button" onclick="bukaModal('exception-modal')" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-md shadow-rose-600/20 transition flex items-center space-x-1.5">
+                            <i class="fa-solid fa-triangle-exclamation text-xs"></i>
+                            <span>Laporkan Gangguan</span>
+                        </button>
+                        <button type="button" onclick="bukaModal('eta-modal')" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center space-x-1.5">
+                            <i class="fa-solid fa-clock text-xs"></i>
+                            <span>Hitung Ulang ETA</span>
+                        </button>
+                    @endif
+                    @if(auth()->user()->isAdmin())
+                        <button type="button" onclick="bukaModal('override-modal')" class="px-3.5 py-2 bg-purple-700 hover:bg-purple-600 text-white font-bold text-xs rounded-xl shadow-md shadow-purple-700/20 transition flex items-center space-x-1.5">
+                            <i class="fa-solid fa-shield-halved text-xs"></i>
+                            <span>Override Status (Admin)</span>
+                        </button>
+                    @endif
                 </div>
             @endif
         </div>
@@ -600,6 +608,54 @@
         </form>
     </div>
 </div>
+
+<!-- 5. Modal Admin Override Status Terminal (Slide 06) -->
+@if(auth()->user()->isAdmin())
+<div id="override-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-7 border border-slate-100">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+            <h3 class="text-sm font-extrabold text-slate-900 flex items-center space-x-2">
+                <i class="fa-solid fa-shield-halved text-purple-600"></i>
+                <span>Override Status Khusus (Administrator)</span>
+            </h3>
+            <button type="button" onclick="tutupModal('override-modal')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-times"></i>
+            </button>
+        </div>
+
+        <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 leading-relaxed">
+            Prosedur khusus Administrator untuk mengubah status kargo (termasuk status terminal <strong>DELIVERED / CANCELLED</strong>). Setiap perubahan dicatat permanen di <strong>Log Audit</strong>.
+        </p>
+
+        <form action="{{ route('shipments.override', $shipment) }}" method="POST" class="space-y-4">
+            @csrf
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Status Target Baru <span class="text-rose-500">*</span></label>
+                <select name="status" required class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl bg-white font-bold">
+                    @foreach(['CREATED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED'] as $st)
+                        <option value="{{ $st }}" {{ $shipment->current_status === $st ? 'selected' : '' }}>{{ $st }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Alasan Wajib Override <span class="text-rose-500">*</span></label>
+                <textarea name="reason" rows="3" required minlength="5" placeholder="Jelaskan alasan koreksi administratif (minimal 5 karakter)..."
+                    class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl"></textarea>
+            </div>
+
+            <div class="flex justify-end space-x-2 pt-2">
+                <button type="button" onclick="tutupModal('override-modal')" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">
+                    Batal
+                </button>
+                <button type="submit" class="px-6 py-2.5 bg-purple-700 hover:bg-purple-600 text-white font-bold text-xs rounded-xl shadow-md">
+                    Terapkan Override
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 
 @push('scripts')
 <script>

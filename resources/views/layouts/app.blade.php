@@ -118,6 +118,9 @@
 
                 <!-- Sisi Kanan: Notifikasi & Profil Akun -->
                 <div class="flex items-center space-x-3">
+                    <button type="button" onclick="document.getElementById('mobile-nav').classList.toggle('hidden')" class="md:hidden p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition" aria-label="Buka Menu">
+                        <i class="fa-solid fa-bars text-lg"></i>
+                    </button>
                     @auth
                         @php
                             $unreadCount = auth()->user()->unreadNotifications()->count();
@@ -157,6 +160,38 @@
                         </a>
                     @endauth
                 </div>
+            </div>
+
+            <!-- Menu Navigasi Mobile Responsif -->
+            <div id="mobile-nav" class="hidden md:hidden pb-4 pt-2 border-t border-slate-800/80 space-y-1">
+                <a href="{{ route('home') }}" class="block px-3.5 py-2 rounded-xl text-xs font-semibold {{ request()->routeIs('home') ? 'bg-white/10 text-cyan-400' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
+                    <i class="fa-solid fa-magnifying-glass mr-2"></i> Lacak Kargo
+                </a>
+                @auth
+                    <a href="{{ route('dashboard') }}" class="block px-3.5 py-2 rounded-xl text-xs font-semibold {{ request()->routeIs('dashboard') ? 'bg-white/10 text-cyan-400' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
+                        <i class="fa-solid fa-chart-pie mr-2"></i> Dasbor
+                    </a>
+                    <a href="{{ route('shipments.index') }}" class="block px-3.5 py-2 rounded-xl text-xs font-semibold {{ request()->routeIs('shipments.*') ? 'bg-white/10 text-cyan-400' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
+                        <i class="fa-solid fa-boxes-stacked mr-2"></i> Daftar Kargo
+                    </a>
+                    <a href="{{ route('exceptions.index') }}" class="block px-3.5 py-2 rounded-xl text-xs font-semibold {{ request()->routeIs('exceptions.*') ? 'bg-white/10 text-cyan-400' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
+                        <i class="fa-solid fa-triangle-exclamation mr-2"></i> Gangguan (Exceptions)
+                    </a>
+                    @if(auth()->user()->isAdmin())
+                        <a href="{{ route('carriers.index') }}" class="block px-3.5 py-2 rounded-xl text-xs font-semibold {{ request()->routeIs('carriers.*') ? 'bg-white/10 text-cyan-400' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
+                            <i class="fa-solid fa-anchor mr-2"></i> Pelayaran
+                        </a>
+                        <a href="{{ route('locations.index') }}" class="block px-3.5 py-2 rounded-xl text-xs font-semibold {{ request()->routeIs('locations.*') ? 'bg-white/10 text-cyan-400' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
+                            <i class="fa-solid fa-location-dot mr-2"></i> Pelabuhan
+                        </a>
+                        <a href="{{ route('users.index') }}" class="block px-3.5 py-2 rounded-xl text-xs font-semibold {{ request()->routeIs('users.*') ? 'bg-white/10 text-cyan-400' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
+                            <i class="fa-solid fa-users mr-2"></i> Pengguna
+                        </a>
+                        <a href="{{ route('audit-logs.index') }}" class="block px-3.5 py-2 rounded-xl text-xs font-semibold {{ request()->routeIs('audit-logs.*') ? 'bg-white/10 text-cyan-400' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
+                            <i class="fa-solid fa-shield-halved mr-2"></i> Log Audit
+                        </a>
+                    @endif
+                @endauth
             </div>
         </div>
     </header>
