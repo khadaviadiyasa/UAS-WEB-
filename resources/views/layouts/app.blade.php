@@ -61,25 +61,25 @@
         }
     </style>
 </head>
-<body class="h-full flex flex-col text-slate-800 antialiased font-sans bg-slate-50">
+<body class="h-full flex flex-col text-slate-800 antialiased font-sans bg-slate-50 overflow-x-hidden">
 
     <!-- Navigasi Bar Atas (Header) -->
     <header class="ocean-gradient border-b border-slate-800 text-white sticky top-0 z-40 shadow-lg">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
+            <div class="flex items-center justify-between gap-2 h-16">
                 
                 <!-- Logo & Brand -->
-                <div class="flex items-center space-x-3">
-                    <a href="{{ route('home') }}" class="flex items-center space-x-3 group">
-                        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-600 to-cyan-400 flex items-center justify-center text-white shadow-md shadow-sky-500/30 group-hover:scale-105 transition">
-                            <i class="fa-solid fa-ship text-lg"></i>
+                <div class="flex items-center min-w-0">
+                    <a href="{{ route('home') }}" class="flex items-center space-x-2.5 sm:space-x-3 group min-w-0">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-gradient-to-tr from-sky-600 to-cyan-400 flex items-center justify-center text-white shadow-md shadow-sky-500/30 group-hover:scale-105 transition">
+                            <i class="fa-solid fa-ship text-base sm:text-lg"></i>
                         </div>
-                        <div>
-                            <span class="text-xl font-extrabold tracking-tight text-white flex items-center">
+                        <div class="min-w-0">
+                            <span class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center whitespace-nowrap">
                                 Cargo<span class="text-cyan-400">Trace</span>
-                                <span class="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-950 text-cyan-300 border border-cyan-800">ID</span>
+                                <span class="ml-1.5 sm:ml-2 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-950 text-cyan-300 border border-cyan-800">ID</span>
                             </span>
-                            <span class="block text-[10px] uppercase tracking-wider text-slate-300 font-semibold">UAS WEB PROGRAMMING 2</span>
+                            <span class="hidden sm:block text-[10px] uppercase tracking-wider text-slate-300 font-semibold whitespace-nowrap">UAS WEB PROGRAMMING 2</span>
                         </div>
                     </a>
                 </div>
@@ -117,10 +117,7 @@
                 </nav>
 
                 <!-- Sisi Kanan: Notifikasi & Profil Akun -->
-                <div class="flex items-center space-x-3">
-                    <button type="button" onclick="document.getElementById('mobile-nav').classList.toggle('hidden')" class="md:hidden p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition" aria-label="Buka Menu">
-                        <i class="fa-solid fa-bars text-lg"></i>
-                    </button>
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                     @auth
                         @php
                             $unreadCount = auth()->user()->unreadNotifications()->count();
@@ -134,7 +131,7 @@
                             @endif
                         </a>
 
-                        <div class="flex items-center space-x-3 pl-3 border-l border-slate-700">
+                        <div class="flex items-center gap-2 sm:space-x-3 pl-2 sm:pl-3 border-l border-slate-700">
                             <div class="text-right hidden sm:block">
                                 <div class="text-xs font-bold text-white leading-tight">{{ auth()->user()->name }}</div>
                                 <div class="mt-0.5">
@@ -152,13 +149,16 @@
                             </form>
                         </div>
                     @else
-                        <a href="{{ route('login') }}" class="px-4 py-2 text-xs font-bold text-slate-200 bg-white/10 hover:bg-white/20 rounded-xl border border-white/10 transition">
+                        <a href="{{ route('login') }}" class="px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-slate-200 bg-white/10 hover:bg-white/20 rounded-xl border border-white/10 transition whitespace-nowrap">
                             Masuk
                         </a>
-                        <a href="{{ route('register') }}" class="px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 rounded-xl shadow-md shadow-sky-500/25 transition">
+                        <a href="{{ route('register') }}" class="hidden sm:inline-flex px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 rounded-xl shadow-md shadow-sky-500/25 transition whitespace-nowrap">
                             Daftar Klien
                         </a>
                     @endauth
+                    <button type="button" onclick="document.getElementById('mobile-nav').classList.toggle('hidden')" class="md:hidden p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition shrink-0" aria-label="Buka Menu">
+                        <i class="fa-solid fa-bars text-lg"></i>
+                    </button>
                 </div>
             </div>
 
@@ -191,6 +191,15 @@
                             <i class="fa-solid fa-shield-halved mr-2"></i> Log Audit
                         </a>
                     @endif
+                @else
+                    <div class="grid grid-cols-2 gap-2 pt-2">
+                        <a href="{{ route('login') }}" class="text-center px-3 py-2 text-xs font-bold text-slate-200 bg-white/10 hover:bg-white/20 rounded-xl border border-white/10 transition">
+                            Masuk
+                        </a>
+                        <a href="{{ route('register') }}" class="text-center px-3 py-2 text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-cyan-500 rounded-xl shadow-md transition">
+                            Daftar Klien
+                        </a>
+                    </div>
                 @endauth
             </div>
         </div>

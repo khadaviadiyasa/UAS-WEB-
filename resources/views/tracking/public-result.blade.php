@@ -62,7 +62,7 @@
             </div>
 
             <!-- Rute Pelabuhan Asal & Tujuan -->
-            <div class="flex items-center space-x-6 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-100">
+            <div class="flex items-center justify-between sm:justify-start gap-3 sm:space-x-6 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-100">
                 <div class="text-center">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Pelabuhan Asal</span>
                     <span class="font-extrabold text-slate-800 text-sm block">{{ $shipment->origin->city }}</span>

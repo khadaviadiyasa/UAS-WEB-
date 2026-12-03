@@ -100,11 +100,11 @@
         <div class="grid grid-cols-1 lg:grid-cols-4">
             <!-- Map Canvas -->
             <div class="lg:col-span-3 relative">
-                <div id="global-trace-map" class="w-full h-[500px] z-0"></div>
+                <div id="global-trace-map" class="w-full h-[340px] sm:h-[420px] lg:h-[500px] z-0"></div>
             </div>
 
             <!-- Interactive Vessel List Sidebar -->
-            <div class="border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col h-[500px]">
+            <div class="border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col h-72 lg:h-[500px]">
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Armada di Perairan</h3>
                     <span id="vessel-count" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">{{ $activeShipments->count() }}</span>
